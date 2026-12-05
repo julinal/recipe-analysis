@@ -99,3 +99,138 @@ and their dish type. It can be seen that recipes that are tagged with `main-dish
 ## Assesment of Missingness ##
 ### NMAR Analysis ###
 
+I think the `avg_rating` column could be NMAR because the other missing columns `name`, `user_id`, and `date` only have one missing value. To test for NMAR, we have to determine if the missingness of the `avg_rating` column depends on other columns. The columns I will be testing are `n_steps` and `protein`. 
+
+### Missingness Depedency ###
+
+For `n_steps`, the hypotheses are as follows: 
+
+**Null Hypothesis:** The distribution of `n_steps` when `avg_rating` is missing is the same as the distribution of `n_steps` when `avg_rating` is not missing. 
+
+**Alternative Hypothesis** The distrubtion of `n_steps` when `avg_rating` is missing is different from the distribution of `n_steps` when `avg_rating` is not missing. 
+
+I ran a permutation test using Kolmogorov–Smirnov (KS) as my test statstic. 
+
+This graph shows the distribution of `n_steps` by the missingness of `avg_rating`.
+<iframe
+  src="assets/n_steps_avg_rating_dist.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
+After running the permutation test, I got a p-value of 0.0 which is less than the alpha level of 0.05, so I reject the null hypothesis. Therefore, the data supports that the distribution of `n_steps` depends on the missingness of `avg_rating`. 
+
+This graph shows the empirical distriution of the K-S statistic I got from running the permutation test.
+
+<iframe
+  src="assets/n_steps_avg_rating_perm.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
+For `protein`, the hypotheses are as follows:
+
+**Null Hypothesis:** The distribution of `protein` when `avg_rating` is missing is the same as the distribution of `protein` when `avg_rating` is not missing. 
+
+**Alternative Hypothesis** The distrubtion of `protein` when `avg_rating` is missing is different from the distribution of `n_steps` when `avg_rating` is not missing. 
+
+Similarly to `n_steps`, I conducted a permutation test using Kolmogorov–Smirnov (KS) as my test statstic. 
+
+This graph shows the distrubtion of `protein` by the missingness of `avg_rating`.
+
+<iframe
+  src="assets/protein_avg_rating_dist.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
+After running the permutation test, I got a p-value of 0.332 which is greater than the alpha level of 0.5, so I fail to reject the null hypothesis. Therefore, the data supports that the `protein` column does not depend on the missingness of `avg_rating`.
+
+This graph shows the empirical distriution of the K-S statistic I got from running the permutation test.
+
+<iframe
+  src="assets/protein_avg_rating_perm.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
+## Hypothesis Testing ##
+I want to explore the following hypotheses: 
+
+**Null Hypothesis:** Main dishes have the same amount of calories than desserts
+
+**Alternative Hypothesis:** Main dishes have more calories than desserts
+
+The test statistic I will be using is 
+the difference in median calories betwene main dishes and desserts (`median calories of main dishes - median calories of desserts`).
+
+I will be using an significance level of α = 0.05.
+
+After running my hypothesis test, I got a p-value of 0.0 which is less than the significance level α = 0.05, so I reject the null hypothesis. Therefore, the data suggests recipes that are main dishes have more calories than recipes that are desserts. 
+
+## Framing a Prediction Problem ##
+Following our hypothesis test, we found that the number of calories in a recipe could be related to the type of dish it is. Therefore, I would like to create model to **predict the number of calories in a recipe**. Since `calories` is a quantitive variable, I will be using a regression model. 
+
+The model will not use the following features: `total fat`, `sugar`, `sodium`, `protein`, `saturated fat`, and `carbohydrates` because they are calculated at the same time as `calories` and we would not know the nutritional information when predicting. 
+
+I will be using RMSE as the main metric to evaluate my model because they are in the same units as my response variable `calories` and large errors will weigh more heavily than small ones. RMSE will tell how many values my model's predictions are off by on average. A smaller RMSE indicates a better model. I will also measure R<sup>2</sup> which will measure how much variance in `calories` is due to the input variables, however RMSE will be the main metric used. 
+
+## Baseline Model ##
+For my baseline model, I chose to use linear regression. The features I chose are: 
+|Feature|Type|
+|:---|:---|
+|`n_ingredients`| Quantitive|
+|`n_steps`| Quantitive|
+|`minutes`|Quantitive|
+
+My model has 3 quantitive features. The `minutes` feature was encoded with log because it is heavily right skewed and has large values. 
+
+My model recieved a RMSE of `577.0110940419629` and a R<sup>2</sup> of `0.03399369415247078`. This means that my predictions vary by `577.0110940419629` calories on average, and `0.03399369415247078` of the variance in `calories` can be explained by the features. This model is not good because the RMSE is very high and R<sup>2</sup> is super low. 
+
+## Final Model ##
+In addition to `n_ingredients`, `n_steps`, and `minutes`, I added `is_main` and `steps_length`. 
+- `is_main` is true if the recipe is tagged with *main-dish* and false if the recipe is not tagged with *main-dish*.
+- 'steps_length` is the number of words in the steps of the recipe. 
+
+I chose to add `is_main` because the results of my hypothesis test is consistent with main dishes having more calories than desserts. I chose to add `steps_length` because length instructions in a recipe could make the recipe more complex and complex recipes could have more calories. 
+
+The list of features in the model are: 
+|Feature|Type|
+|:---|:---|
+|`n_ingredients`| Quantitive|
+|`n_steps`| Quantitive|
+|`minutes`|Quantitive|
+|`is_main`|Nominal|
+|`steps_length`|Quantitive|
+
+The modeling algorithm I chose was `HistGradientBoostingRegressor`. 
+
+I used `GridSearchCV` to select the hyperparameters. It tested every combination of the following values:
+| Hyperparameter | Values Tested | Best Value |
+|:---|:---|:---|
+| `learning_rate` | 0.05, 0.1 | 0.05 |
+| `max_depth` | 4, 6, 8, None | 4 |
+| `min_samples_leaf` | 10, 25, 50 | 25 |
+
+My final model recieved a RMSE of `575.1744502134565` and a R<sup>2</sup> of `0.04013356167614002`. This is a very small increase from my baseline model because RMSE got smaller and R<sup>2</sup> got bigger which means that our predictions vary by a smaller amount, and more variance in `calories` can be explained by the features we chose. The final model is a very small improvement from the baseline model. 
+
+## Fairness Analysis ##
+I decided to do my fairness analysis on the following groups
+- Group X: Recipes that have *main-dish* in their `tags`
+- Group Y: Recipes that do not have *main-dish* in their `tags`
+
+I will be using RMSE as my evaluation metric. I will be testing the following hypotheses:
+
+**Null Hypothesis:** Our model is fair, the difference in RMSE for main dishes and non maindishes are roughly the same and any difference is due to random chance. 
+
+**Alternative Hypothesis:** Our model is unfair, the difference in RMSE for main dishes and non main dishes are not the same
+
+The test statistic I will use is: difference in RMSE between main dishes and non main dishes (`RMSE of main dishes - RMSE of non main dishes`)
+
+I will be using a significance level of α = 0.05.
+
+After performing the permutation test, I recieved a p-value of 1.0, so I fail to reject the null hypothesis. This correlates with my model being fair. My model runs equally on recipes that are main dishes and recipes that are not main dishes.
